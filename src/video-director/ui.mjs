@@ -92,7 +92,7 @@ function renderLayerPresets(){
 function renderGlobalLayers(){
  const host=$('vdGlobalLayers');host.replaceChildren();
  for(const l of project.global_layers){const d=el('details');d.className='vd-item';d.append(el('summary',l.type+(l.enabled?'':' · OFF')));const body=el('div');
-  const label=el('label'),check=el('input');check.type='checkbox';check.checked=l.enabled;check.onchange=()=>safeRun(()=>{l.enabled=check.checked;persist();renderOutput()});label.append(check,el('span','Enabled'));body.append(label);
+  const label=el('label'),check=el('input');check.type='checkbox';check.checked=l.enabled;check.onchange=()=>safeRun(()=>{l.enabled=check.checked;persist();d.querySelector('summary').textContent=l.type+(l.enabled?'':' · OFF');renderOutput()});label.append(check,el('span','Enabled'));body.append(label);
   field(body,'Project-wide instruction EN',l.instruction,v=>l.instruction=v,{tag:'textarea'});
   renderRetention(body,l);
   body.append(button('Remove',()=>{project.global_layers=project.global_layers.filter(x=>x.id!==l.id);persist();renderAll()},'quiet'));d.append(body);host.append(d);
@@ -166,7 +166,7 @@ function renderShots(){
  for(const l of s.layers){
   const d=el('details');d.className='vd-item';d.append(el('summary',l.type+(l.enabled?'':' · OFF')));
   const body=el('div');
-  const label=el('label'),check=el('input');check.type='checkbox';check.checked=l.enabled;check.onchange=()=>safeRun(()=>{l.enabled=check.checked;persist();renderOutput()});label.append(check,el('span','Enabled'));body.append(label);
+  const label=el('label'),check=el('input');check.type='checkbox';check.checked=l.enabled;check.onchange=()=>safeRun(()=>{l.enabled=check.checked;persist();d.querySelector('summary').textContent=l.type+(l.enabled?'':' · OFF');renderOutput()});label.append(check,el('span','Enabled'));body.append(label);
   field(body,'Instruction EN',l.instruction,v=>l.instruction=v,{tag:'textarea'});
   renderRetention(body,l);
   const tools=el('div');tools.className='vd-actions';
