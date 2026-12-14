@@ -205,3 +205,44 @@ test('LAB-06 lighting and atmosphere cannot bypass architecture lock',()=>{
   assert.equal(compileShot(p,s.id).exportable,false,field);
  }
 });
+
+
+test('LAB-07 complete round trip preserves compiled prompt and reference manifest',()=>{
+ const p=demonstration(),s=p.shots[4];
+ Object.assign(s.camera,{height_m:1.7,direction:'toward hotel',easing:'ease in',notes:'Maintain horizon'});
+ s.actions=['Пешеходы идут вдоль набережной.'];
+ const restored=decode(encode(p));
+ assert.deepEqual(restored,p);
+ assert.deepEqual(compileShot(restored,s.id),compileShot(p,s.id));
+});
+test('LAB-07 duplicate import and malformed JSON preserve original storage bytes',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const p=demonstration();writeProjects(storage,[p]);const before=map.get(STORAGE_KEY);
+ const changed=structuredClone(p);changed.name='Replacement';
+ for(const raw of [encode(changed),'{broken',JSON.stringify({...p,schema_version:99})]){
+  assert.throws(()=>importProject(storage,raw));assert.equal(map.get(STORAGE_KEY),before);
+ }
+ importProject(storage,encode(changed),{replace:true});
+ assert.deepEqual(readProjects(storage).projects,[changed]);
+});
+test('LAB-07 corrupt library cannot be overwritten by import',()=>{
+ const map=new Map([[STORAGE_KEY,'{broken']]),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.throws(()=>importProject(storage,encode(demonstration()),{replace:true}));
+ assert.equal(map.get(STORAGE_KEY),'{broken');
+});
+test('LAB-07 camera preset validation matches shot camera validation',()=>{
+ const p=demonstration(),camera=structuredClone(p.shots[4].camera);
+ p.camera_presets=[{id:'preset_camera',name:'Camera',camera}];
+ for(const [key,value] of [['lens_mm',-1],['height_m','bad'],['speed',null],['direction',123],['easing',null],['notes',{}]]){
+  const original=camera[key];camera[key]=value;
+  assert.throws(()=>decode(JSON.stringify(p)),key);camera[key]=original;
+ }
+ assert.deepEqual(decode(encode(p)),p);
+});
+test('LAB-07 oversized valid project cannot export an unimportable JSON',()=>{
+ const p=emptyProject();
+ p.shots=Array.from({length:100},(_,i)=>shotTemplate('shot_'+i));
+ for(const s of p.shots)for(const l of s.layers)l.instruction='Ж'.repeat(2000);
+ assert.throws(()=>encode(p),/2 MB/);
+ assert.throws(()=>decode(JSON.stringify(p)),/2 MB/);
+});
