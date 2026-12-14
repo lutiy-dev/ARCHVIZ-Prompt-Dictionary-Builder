@@ -1,6 +1,10 @@
 
 import {validateProject,STORAGE_KEY,MAX_IMPORT_BYTES} from './schema.mjs';
-export const encode=p=>JSON.stringify(validateProject(p),null,2);
+export function encode(p){
+ const text=JSON.stringify(validateProject(p),null,2);
+ if(new TextEncoder().encode(text).length>MAX_IMPORT_BYTES)throw Error('Project file exceeds 2 MB');
+ return text;
+}
 export function decode(text){
  if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_IMPORT_BYTES)throw Error('Project file exceeds 2 MB');
  return validateProject(JSON.parse(text));

@@ -128,3 +128,121 @@ test('FL2VA rejects extra reference introduced only by a layer retention rule',(
  const compiled=compileShot(p,s.id);assert.equal(compiled.exportable,false);
  assert.ok(compiled.issues.some(i=>i.code==='FL2VA_ADDITIONAL_REF'));
 });
+
+
+test('LAB-05 architecture lock rejects destructive Actions',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Remove windows from the facade'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
+test('LAB-05 explicit camera fields survive compilation',()=>{
+ const p=demonstration(),s=p.shots[4];
+ Object.assign(s.camera,{height_m:1.7,direction:'toward the hotel',easing:'ease in and out',notes:'Maintain horizon'});
+ const x=compileShot(p,s.id);
+ for(const value of ['1.7','toward the hotel','ease in and out','Maintain horizon'])assert.ok(x.text.includes(value),value);
+});
+test('LAB-05 action-only edit preserves other prompt content and manifest',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Pedestrians walk along the promenade.'];
+ const a=compileShot(p,s.id),b=compileShot(p,s.id);
+ assert.deepEqual(a,b);
+ s.actions=['Pedestrians stop along the promenade.'];
+ const c=compileShot(p,s.id);
+ assert.equal(c.text,a.text.replace('Pedestrians walk along the promenade.','Pedestrians stop along the promenade.'));
+ assert.deepEqual(c.manifest,a.manifest);
+});
+
+
+test('LAB-06 camera notes cannot contradict moving camera',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.camera.notes='Locked camera throughout';
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='STATIC_CAMERA_CONFLICT'));
+});
+test('LAB-06 Actions cannot contradict moving camera',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['No camera movement'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='STATIC_CAMERA_CONFLICT'));
+});
+test('LAB-06 FL2VA missing FIRST blocks export',()=>{
+ const p=demonstration(),s=p.shots[4];
+ p.target_profile='minimax_h3_fl2va';s.first_frame_ref=null;s.motion_ref=null;s.characters=[];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='FIRST_REQUIRED'));
+});
+test('LAB-06 warnings alone do not block valid Hybrid export',()=>{
+ const p=demonstration(),x=compileShot(p,'shot_05');
+ assert.ok(x.issues.some(i=>i.severity==='WARNING'));
+ assert.ok(!x.issues.some(i=>i.severity==='ERROR'));
+ assert.equal(x.exportable,true);
+});
+test('LAB-06 preservation wording must not trigger destructive conflict',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Do not remove windows from the facade.'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,true);
+ assert.ok(!x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
+
+
+test('LAB-06 negation cannot hide a subsequent destructive command',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Do not remove windows. Redesign the facade.'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
+test('LAB-06 lighting and atmosphere cannot bypass architecture lock',()=>{
+ for(const field of ['lighting','atmosphere']){
+  const p=demonstration(),s=p.shots[4];
+  s[field]='Remove windows from the facade';
+  assert.equal(compileShot(p,s.id).exportable,false,field);
+ }
+});
+
+
+test('LAB-07 complete round trip preserves compiled prompt and reference manifest',()=>{
+ const p=demonstration(),s=p.shots[4];
+ Object.assign(s.camera,{height_m:1.7,direction:'toward hotel',easing:'ease in',notes:'Maintain horizon'});
+ s.actions=['Пешеходы идут вдоль набережной.'];
+ const restored=decode(encode(p));
+ assert.deepEqual(restored,p);
+ assert.deepEqual(compileShot(restored,s.id),compileShot(p,s.id));
+});
+test('LAB-07 duplicate import and malformed JSON preserve original storage bytes',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ const p=demonstration();writeProjects(storage,[p]);const before=map.get(STORAGE_KEY);
+ const changed=structuredClone(p);changed.name='Replacement';
+ for(const raw of [encode(changed),'{broken',JSON.stringify({...p,schema_version:99})]){
+  assert.throws(()=>importProject(storage,raw));assert.equal(map.get(STORAGE_KEY),before);
+ }
+ importProject(storage,encode(changed),{replace:true});
+ assert.deepEqual(readProjects(storage).projects,[changed]);
+});
+test('LAB-07 corrupt library cannot be overwritten by import',()=>{
+ const map=new Map([[STORAGE_KEY,'{broken']]),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.throws(()=>importProject(storage,encode(demonstration()),{replace:true}));
+ assert.equal(map.get(STORAGE_KEY),'{broken');
+});
+test('LAB-07 camera preset validation matches shot camera validation',()=>{
+ const p=demonstration(),camera=structuredClone(p.shots[4].camera);
+ p.camera_presets=[{id:'preset_camera',name:'Camera',camera}];
+ for(const [key,value] of [['lens_mm',-1],['height_m','bad'],['speed',null],['direction',123],['easing',null],['notes',{}]]){
+  const original=camera[key];camera[key]=value;
+  assert.throws(()=>decode(JSON.stringify(p)),key);camera[key]=original;
+ }
+ assert.deepEqual(decode(encode(p)),p);
+});
+test('LAB-07 oversized valid project cannot export an unimportable JSON',()=>{
+ const p=emptyProject();
+ p.shots=Array.from({length:100},(_,i)=>shotTemplate('shot_'+i));
+ for(const s of p.shots)for(const l of s.layers)l.instruction='Ж'.repeat(2000);
+ assert.throws(()=>encode(p),/2 MB/);
+ assert.throws(()=>decode(JSON.stringify(p)),/2 MB/);
+});
