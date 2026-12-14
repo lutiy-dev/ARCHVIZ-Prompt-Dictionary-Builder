@@ -189,3 +189,19 @@ test('LAB-06 preservation wording must not trigger destructive conflict',()=>{
  assert.equal(x.exportable,true);
  assert.ok(!x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
 });
+
+
+test('LAB-06 negation cannot hide a subsequent destructive command',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Do not remove windows. Redesign the facade.'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
+test('LAB-06 lighting and atmosphere cannot bypass architecture lock',()=>{
+ for(const field of ['lighting','atmosphere']){
+  const p=demonstration(),s=p.shots[4];
+  s[field]='Remove windows from the facade';
+  assert.equal(compileShot(p,s.id).exportable,false,field);
+ }
+});
