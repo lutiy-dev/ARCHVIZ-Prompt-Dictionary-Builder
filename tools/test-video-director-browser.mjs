@@ -167,6 +167,13 @@ try{
  }
  await send('Emulation.clearDeviceMetricsOverride');
 
+
+ await pass('LAB-RC layer heading initially reflects enabled flag','const row=[...document.querySelectorAll("#vdShotFields .vd-layers details")].find(x=>x.querySelector("summary")?.textContent.startsWith("architecture"));return !!row && row.querySelector("input[type=checkbox]").checked===true && !row.querySelector("summary").textContent.includes("OFF")');
+ await evaluate('const row=[...document.querySelectorAll("#vdShotFields .vd-layers details")].find(x=>x.querySelector("summary")?.textContent.startsWith("architecture"));const c=row.querySelector("input[type=checkbox]");c.checked=false;c.dispatchEvent(new Event("change",{bubbles:true}));return true');
+ await pass('LAB-RC disabled architecture reflects OFF and removes layer from compiled prompt','const row=[...document.querySelectorAll("#vdShotFields .vd-layers details")].find(x=>x.querySelector("summary")?.textContent.startsWith("architecture"));return row.querySelector("summary").textContent.includes("OFF") && !row.querySelector("input[type=checkbox]").checked && !document.querySelector("#vdPrompt").value.includes("ARCHITECTURE: Preserve hotel architecture")');
+ await evaluate('const row=[...document.querySelectorAll("#vdShotFields .vd-layers details")].find(x=>x.querySelector("summary")?.textContent.startsWith("architecture"));const c=row.querySelector("input[type=checkbox]");c.checked=true;c.dispatchEvent(new Event("change",{bubbles:true}));return true');
+ await pass('LAB-RC re-enabled architecture updates heading and compiled prompt','const row=[...document.querySelectorAll("#vdShotFields .vd-layers details")].find(x=>x.querySelector("summary")?.textContent.startsWith("architecture"));return !row.querySelector("summary").textContent.includes("OFF") && row.querySelector("input[type=checkbox]").checked && document.querySelector("#vdPrompt").value.includes("ARCHITECTURE: Preserve hotel architecture")');
+ await pass('LAB-RC persistent enabled state is reflected in localStorage','const p=JSON.parse(localStorage.getItem("archviz-video-director-v1")).find(x=>x.id==="pr_naberejnaya_synthetic");return !!p && p.shots.find(x=>x.id==="shot_05").layers.find(x=>x.type==="architecture").enabled===true');
  await pass('Video Director editor disclosures present','return document.querySelectorAll(".vd-panel-disclosure").length===5');
  await evaluate('document.querySelector("#vdReferences").closest("section").querySelector(".vd-panel-disclosure").click();return true');
  await pass('Video Director reference editor collapses without losing records','return document.querySelector("#vdReferences").hidden && document.querySelector("#vdReferences").children.length>0');
