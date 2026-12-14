@@ -65,7 +65,7 @@ export function validateProject(p){
  only(p.settings,['language','default_fps','default_aspect_ratio']);
  if(!Array.isArray(p.camera_presets)||p.camera_presets.length>40)fail('Invalid camera preset library');
  unique(p.camera_presets.map(c=>c.id),'camera preset ID');
- for(const cp of p.camera_presets){if(!isObject(cp)||!identifier(cp.id)||!txt(cp.name,120)||!isObject(cp.camera)||!MOVEMENTS.includes(cp.camera.movement))fail('Invalid camera preset');only(cp,['id','name','camera']);only(cp.camera,['movement','lens_mm','speed','height_m','direction','easing','notes']);}
+ for(const cp of p.camera_presets){if(!isObject(cp)||!identifier(cp.id)||!txt(cp.name,120)||!isObject(cp.camera)||!MOVEMENTS.includes(cp.camera.movement))fail('Invalid camera preset');only(cp,['id','name','camera']);only(cp.camera,['movement','lens_mm','speed','height_m','direction','easing','notes']);if(!txt(cp.camera.speed,100)||!txt(cp.camera.direction,500)||!txt(cp.camera.easing,500)||!txt(cp.camera.notes,2000))fail('Invalid camera preset fields');for(const key of ['lens_mm','height_m'])if(cp.camera[key]!==null&&(!Number.isFinite(cp.camera[key])||cp.camera[key]<=0||cp.camera[key]>10000))fail('Invalid camera preset '+key);}
  if(!Array.isArray(p.references)||p.references.length>100||!Array.isArray(p.characters)||p.characters.length>50||!Array.isArray(p.shots)||p.shots.length>100||!Array.isArray(p.global_layers)||p.global_layers.length>100)fail('Invalid collection size');
  for(const key of ['created_at','updated_at'])if(p[key]!==null&&(!txt(p[key],40)||!Number.isFinite(Date.parse(p[key]))))fail('Invalid timestamp');
  unique(p.references.map(r=>r.id),'reference ID');unique(p.characters.map(c=>c.id),'character ID');unique(p.shots.map(s=>s.id),'shot ID');
