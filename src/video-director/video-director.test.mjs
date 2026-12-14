@@ -128,3 +128,28 @@ test('FL2VA rejects extra reference introduced only by a layer retention rule',(
  const compiled=compileShot(p,s.id);assert.equal(compiled.exportable,false);
  assert.ok(compiled.issues.some(i=>i.code==='FL2VA_ADDITIONAL_REF'));
 });
+
+
+test('LAB-05 architecture lock rejects destructive Actions',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Remove windows from the facade'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
+test('LAB-05 explicit camera fields survive compilation',()=>{
+ const p=demonstration(),s=p.shots[4];
+ Object.assign(s.camera,{height_m:1.7,direction:'toward the hotel',easing:'ease in and out',notes:'Maintain horizon'});
+ const x=compileShot(p,s.id);
+ for(const value of ['1.7','toward the hotel','ease in and out','Maintain horizon'])assert.ok(x.text.includes(value),value);
+});
+test('LAB-05 action-only edit preserves other prompt content and manifest',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Pedestrians walk along the promenade.'];
+ const a=compileShot(p,s.id),b=compileShot(p,s.id);
+ assert.deepEqual(a,b);
+ s.actions=['Pedestrians stop along the promenade.'];
+ const c=compileShot(p,s.id);
+ assert.equal(c.text,a.text.replace('Pedestrians walk along the promenade.','Pedestrians stop along the promenade.'));
+ assert.deepEqual(c.manifest,a.manifest);
+});
