@@ -153,3 +153,39 @@ test('LAB-05 action-only edit preserves other prompt content and manifest',()=>{
  assert.equal(c.text,a.text.replace('Pedestrians walk along the promenade.','Pedestrians stop along the promenade.'));
  assert.deepEqual(c.manifest,a.manifest);
 });
+
+
+test('LAB-06 camera notes cannot contradict moving camera',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.camera.notes='Locked camera throughout';
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='STATIC_CAMERA_CONFLICT'));
+});
+test('LAB-06 Actions cannot contradict moving camera',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['No camera movement'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='STATIC_CAMERA_CONFLICT'));
+});
+test('LAB-06 FL2VA missing FIRST blocks export',()=>{
+ const p=demonstration(),s=p.shots[4];
+ p.target_profile='minimax_h3_fl2va';s.first_frame_ref=null;s.motion_ref=null;s.characters=[];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,false);
+ assert.ok(x.issues.some(i=>i.code==='FIRST_REQUIRED'));
+});
+test('LAB-06 warnings alone do not block valid Hybrid export',()=>{
+ const p=demonstration(),x=compileShot(p,'shot_05');
+ assert.ok(x.issues.some(i=>i.severity==='WARNING'));
+ assert.ok(!x.issues.some(i=>i.severity==='ERROR'));
+ assert.equal(x.exportable,true);
+});
+test('LAB-06 preservation wording must not trigger destructive conflict',()=>{
+ const p=demonstration(),s=p.shots[4];
+ s.actions=['Do not remove windows from the facade.'];
+ const x=compileShot(p,s.id);
+ assert.equal(x.exportable,true);
+ assert.ok(!x.issues.some(i=>i.code==='ARCHITECTURE_LOCK_CONFLICT'));
+});
