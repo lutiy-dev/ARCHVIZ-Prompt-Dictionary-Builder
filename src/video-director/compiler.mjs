@@ -36,9 +36,11 @@ export function compileShot(input,shotId){
  if(active.some(r=>r.asset.state==='DECLARED'))push('MEDIA_NOT_ATTACHED','WARNING','references','Reference names are declarations, not verified physical connections','Attach inputs in the generation workflow');
  const instructions=extra.filter(l=>l.instruction.trim()).sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));
  const arch=instructions.filter(l=>l.type==='architecture'),cam=instructions.filter(l=>l.type==='camera');
- const allInstructionText=[...instructions.map(l=>l.instruction),...shot.actions].join('\n');
+ const allInstructionText=[...instructions.map(l=>l.instruction),...shot.actions,shot.camera.direction,shot.camera.easing,shot.camera.notes,shot.lighting,shot.atmosphere].join('\n');
+ // Ignore only directly negated destructive verbs, not entire sentences or subsequent commands.
+ const architectureInstructionText=allInstructionText.replace(/\b(?:do not|don't|never|must not)\s+(?:redesign|change facade|move windows|remove windows)\b/gi,'');
  if(shot.camera.movement!=='static'&&/\b(static camera|locked camera|no camera movement)\b/i.test(allInstructionText))push('STATIC_CAMERA_CONFLICT','ERROR','camera','Camera instruction conflicts with selected movement','Remove locked-camera rule or set static movement');
- if(arch.length>0&&/\b(redesign|change facade|move windows|remove windows)\b/i.test(allInstructionText))push('ARCHITECTURE_LOCK_CONFLICT','ERROR','architecture','Architecture lock contradicts a destructive architecture instruction','Review the explicit architecture rule');
+ if(arch.length>0&&/\b(redesign|change facade|move windows|remove windows)\b/i.test(architectureInstructionText))push('ARCHITECTURE_LOCK_CONFLICT','ERROR','architecture','Architecture lock contradicts a destructive architecture instruction','Review the explicit architecture rule');
  for(let i=0;i<retentionRules.length;i++)for(let j=i+1;j<retentionRules.length;j++){
   const a=retentionRules[i],b=retentionRules[j];
   if(a.ref_id!==b.ref_id||a.mode===b.mode)continue;
